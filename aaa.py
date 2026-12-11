@@ -170,3 +170,52 @@ verification_df = pd.read_sql(
 )
 
 display(verification_df)
+
+
+
+
+import os
+import yaml
+from dotenv import load_dotenv
+from getpass import getpass
+from sqlalchemy import create_engine, URL
+
+load_dotenv(override=True)
+
+# Load configuration
+with open("db_config.yaml", "r") as file:
+    config = yaml.safe_load(file)
+
+# Select WRITE SERVER
+db = config["target_db"]
+
+# Get password
+password = os.getenv(db["password_env"])
+
+if not password:
+    password = getpass("Enter target SQL password: ")
+
+# Create connection
+connection_url = URL.create(
+    "mssql+pyodbc",
+    username=db["user"],
+    password=password,
+    host=db["server"],
+    database=db["database"],
+    query={
+        "driver": db["driver"],
+        "TrustServerCertificate": "yes"
+    }
+)
+
+engine = create_engine(
+    connection_url,
+    fast_executemany=True,
+    pool_pre_ping=True
+)
+
+# Test connection
+with engine.connect() as conn:
+    result = conn.exec_driver_sql("SELECT DB_NAME()")
+    print("Connected successfully!")
+    print("Database:", result.scalar())
